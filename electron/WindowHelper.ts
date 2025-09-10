@@ -188,8 +188,15 @@ export class WindowHelper {
     const bounds = this.mainWindow.getBounds()
     this.windowPosition = { x: bounds.x, y: bounds.y }
     this.windowSize = { width: bounds.width, height: bounds.height }
-    this.mainWindow.hide()
-    this.isWindowVisible = false
+    
+    // Smooth fade out before hiding
+    this.mainWindow.setOpacity(0.1)
+    setTimeout(() => {
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.hide()
+        this.isWindowVisible = false
+      }
+    }, 50)
   }
 
   public showMainWindow(): void {
@@ -207,9 +214,23 @@ export class WindowHelper {
       })
     }
 
+    // Show window first, then fade in
     this.mainWindow.showInactive()
-
+    this.mainWindow.setOpacity(0.1)
     this.isWindowVisible = true
+    
+    // Smooth fade in
+    let opacity = 0.1
+    const fadeIn = setInterval(() => {
+      opacity += 0.1
+      if (opacity >= 1) {
+        opacity = 1
+        clearInterval(fadeIn)
+      }
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.setOpacity(opacity)
+      }
+    }, 10)
   }
 
   public toggleMainWindow(): void {

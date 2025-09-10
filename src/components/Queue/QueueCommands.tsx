@@ -80,7 +80,7 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
   // Remove handleChatSend function
 
   return (
-    <div className="w-fit">
+    <div className="w-fit" style={{ background: 'transparent' }}>
       <div className="text-xs text-white/90 liquid-glass-bar py-1 px-4 flex items-center justify-center gap-4 draggable-area">
         {/* Show/Hide */}
         <div className="flex items-center gap-2">
@@ -238,7 +238,20 @@ const QueueCommands: React.FC<QueueCommandsProps> = ({
         </div>
 
         {/* Separator */}
-        <div className="mx-2 h-4 w-px bg-white/20" />
+        <div className="mx-1 h-4 w-px bg-white/20" />
+
+        {/* Markov AI Logo */}
+        <div className="flex items-center px-1">
+          <img 
+            src="/Markov AI.png" 
+            alt="Markov AI" 
+            className="w-8 h-8 object-contain opacity-80 hover:opacity-100 transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.6)] hover:scale-105"
+            title="Markov AI"
+          />
+        </div>
+
+        {/* Separator */}
+        <div className="mx-1 h-4 w-px bg-white/20" />
 
         {/* Sign Out Button - Moved to end */}
         <button

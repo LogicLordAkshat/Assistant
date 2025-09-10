@@ -1,0 +1,26 @@
+[33mcommit 030537d0ef35ad345bf807d1885817c453d4623d[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m, [m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Aksha226025 <75197661+Aksha226025@users.noreply.github.com>
+Date:   Tue Sep 9 16:12:01 2025 +0530
+
+    Update project files and configurations
+
+README.md
+electron/LLMHelper.ts
+electron/ScreenshotHelper.ts
+electron/ipcHandlers.ts
+electron/main.ts
+electron/preload.ts
+electron/shortcuts.ts
+index.html
+package.json
+renderer/public/manifest.json
+src/App.tsx
+src/_pages/Queue.tsx
+src/components/Queue/FormattedMessage.tsx
+src/components/Queue/QueueCommands.tsx
+src/components/Queue/RealtimeScreenViewer.tsx
+src/components/ui/ThemeToggle.tsx
+src/contexts/ThemeContext.tsx
+src/index.css
+tailwind.config.js
+vite.config.js

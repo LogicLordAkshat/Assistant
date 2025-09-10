@@ -11,79 +11,102 @@ const RealtimeScreenViewer: React.FC<RealtimeScreenViewerProps> = ({
   isVisible
 }) => {
   const [isStreaming, setIsStreaming] = useState(false)
-  const [isPaused, setIsPaused] = useState(false)
+  const [isCapturing, setIsCapturing] = useState(false)
   const [error, setError] = useState<string>("")
-  const [captureCount, setCaptureCount] = useState(0)
   const [currentScreenshot, setCurrentScreenshot] = useState<string>("")
+  const [countdown, setCountdown] = useState(0)
 
-  const captureIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const captureTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
 
-  // Start automatic screenshot capture
+  // Start countdown and capture after 4 seconds
   const startCapture = useCallback(async () => {
     try {
       setError("")
-      setCaptureCount(0)
       setIsStreaming(true)
-      setIsPaused(false)
+      setIsCapturing(false)
+      setCountdown(4)
 
-      // Take initial screenshot
-      await captureScreenshot()
+      // Start countdown
+      countdownIntervalRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            return 0
+          }
+          return prev - 1
+        })
+      }, 1000)
 
-      // Start capturing screenshots every 4 seconds
-      captureIntervalRef.current = setInterval(async () => {
-        if (!isPaused) {
-          await captureScreenshot()
+      // Capture after 4 seconds
+      captureTimeoutRef.current = setTimeout(async () => {
+        setIsCapturing(true)
+        await captureScreenshot()
+        setIsStreaming(false)
+        setIsCapturing(false)
+        
+        // Clear countdown
+        if (countdownIntervalRef.current) {
+          clearInterval(countdownIntervalRef.current)
+          countdownIntervalRef.current = null
         }
       }, 4000)
 
     } catch (err: any) {
-      console.error("Error starting automatic capture:", err)
-      setError(`Failed to start automatic capture: ${err.message || 'Unknown error'}`)
+      console.error("Error starting capture:", err)
+      setError(`Failed to start capture: ${err.message || 'Unknown error'}`)
+      setIsStreaming(false)
+      setIsCapturing(false)
     }
-  }, [isPaused])
+  }, [])
 
   // Capture screenshot function
   const captureScreenshot = useCallback(async () => {
     try {
-      const result = await window.electronAPI.takeScreenshot()
+      const result = await window.electronAPI.invoke("take-screenshot") as { path: string; preview: string }
       if (result && result.preview) {
         setCurrentScreenshot(result.preview)
-        setCaptureCount(prev => prev + 1)
         onFrameCapture(result.preview)
       }
     } catch (err) {
       console.error("Error taking screenshot:", err)
+      setError("Failed to capture screenshot")
     }
   }, [onFrameCapture])
 
-  // Stop automatic capture
+  // Stop capture and reset
   const stopCapture = useCallback(() => {
-    if (captureIntervalRef.current) {
-      clearInterval(captureIntervalRef.current)
-      captureIntervalRef.current = null
+    if (captureTimeoutRef.current) {
+      clearTimeout(captureTimeoutRef.current)
+      captureTimeoutRef.current = null
+    }
+    
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current)
+      countdownIntervalRef.current = null
     }
 
     setIsStreaming(false)
-    setIsPaused(false)
-    setCaptureCount(0)
+    setIsCapturing(false)
+    setCountdown(0)
+    setCurrentScreenshot("")
   }, [])
 
   // Manual screenshot capture
   const captureFrame = useCallback(async () => {
+    setIsCapturing(true)
     await captureScreenshot()
+    setIsCapturing(false)
   }, [captureScreenshot])
-
-  // Toggle pause/resume
-  const togglePause = useCallback(() => {
-    setIsPaused(!isPaused)
-  }, [isPaused])
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (captureIntervalRef.current) {
-        clearInterval(captureIntervalRef.current)
+      if (captureTimeoutRef.current) {
+        clearTimeout(captureTimeoutRef.current)
+      }
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current)
       }
     }
   }, [])
@@ -93,42 +116,75 @@ const RealtimeScreenViewer: React.FC<RealtimeScreenViewerProps> = ({
   return (
     <div className="w-full space-y-4">
       {/* Info Text */}
-      {!isStreaming && (
+      {!isStreaming && !currentScreenshot && (
         <div className="space-y-2">
           <p className="text-sm text-gray-600">
-            Click "Start Live View" to begin automatic screenshot capture every 4 seconds.
+            Click "Start Live View" to capture your screen after 4 seconds and analyze it with AI.
           </p>
           <p className="text-xs text-gray-500">
-            This uses the same screenshot functionality as Cmd+H but automatically captures and analyzes your screen.
+            This will take a single screenshot and use Gemini to analyze what's on your screen.
           </p>
         </div>
       )}
 
-      {/* Current Screenshot Display */}
-      {isStreaming && currentScreenshot && (
+      {/* Countdown Display */}
+      {isStreaming && countdown > 0 && (
         <div className="space-y-2">
           <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
-              <Eye size={16} className="text-blue-600" />
-              <span className="text-sm font-medium text-blue-800">Live View Active</span>
+              <Timer size={16} className="text-blue-600" />
+              <span className="text-sm font-medium text-blue-800">Preparing to Capture</span>
             </div>
             <p className="text-xs text-blue-600">
-              {isPaused ? "Paused" : "Capturing screenshots every 4 seconds..."}
+              Capturing your screen in {countdown} second{countdown !== 1 ? 's' : ''}...
             </p>
-            <p className="text-xs text-blue-500 mt-1">
-              Screenshots captured: {captureCount}
+            <div className="w-full bg-blue-200 rounded-full h-2 mt-2">
+              <div 
+                className="bg-blue-600 h-2 rounded-full transition-all duration-1000"
+                style={{ width: `${((4 - countdown) / 4) * 100}%` }}
+              ></div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Capturing Display */}
+      {isCapturing && (
+        <div className="space-y-2">
+          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Camera size={16} className="text-green-600" />
+              <span className="text-sm font-medium text-green-800">Capturing Screen</span>
+            </div>
+            <p className="text-xs text-green-600">
+              Taking screenshot and analyzing with AI...
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Screenshot Result Display */}
+      {currentScreenshot && !isStreaming && !isCapturing && (
+        <div className="space-y-2">
+          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Eye size={16} className="text-green-600" />
+              <span className="text-sm font-medium text-green-800">Screenshot Captured</span>
+            </div>
+            <p className="text-xs text-green-600">
+              AI is analyzing this screenshot...
             </p>
           </div>
 
-          {/* Current Screenshot Preview */}
+          {/* Screenshot Preview */}
           <div className="border border-gray-200 rounded-lg overflow-hidden">
             <img
               src={currentScreenshot}
-              alt="Current screen view"
+              alt="Captured screen view"
               className="w-full h-48 object-cover"
             />
             <div className="p-2 bg-gray-50 text-xs text-gray-600 text-center">
-              Latest screenshot - AI is analyzing this view
+              Captured screenshot - AI analysis in progress
             </div>
           </div>
         </div>
@@ -136,36 +192,42 @@ const RealtimeScreenViewer: React.FC<RealtimeScreenViewerProps> = ({
 
       {/* Controls */}
       <div className="flex gap-2">
-        {!isStreaming ? (
+        {!isStreaming && !currentScreenshot ? (
           <button
             onClick={startCapture}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+            disabled={isCapturing}
           >
             <Timer size={16} />
             Start Live View
           </button>
+        ) : isStreaming ? (
+          <button
+            onClick={stopCapture}
+            className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+          >
+            <Square size={16} />
+            Cancel
+          </button>
         ) : (
           <div className="flex gap-2">
             <button
-              onClick={togglePause}
-              className="flex items-center gap-2 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700"
-            >
-              {isPaused ? <Play size={16} /> : <Pause size={16} />}
-              {isPaused ? "Resume" : "Pause"}
-            </button>
-            <button
               onClick={captureFrame}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+              disabled={isCapturing}
             >
               <Camera size={16} />
-              Capture Now
+              {isCapturing ? "Capturing..." : "Capture Again"}
             </button>
             <button
-              onClick={stopCapture}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              onClick={() => {
+                setCurrentScreenshot("")
+                setCountdown(0)
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
             >
               <Square size={16} />
-              Stop Live View
+              Reset
             </button>
           </div>
         )}
@@ -179,9 +241,14 @@ const RealtimeScreenViewer: React.FC<RealtimeScreenViewerProps> = ({
       )}
 
       {/* Status */}
-      {isStreaming && (
+      {isStreaming && countdown > 0 && (
         <div className="text-sm text-gray-600">
-          {isPaused ? "Live view paused" : "Live view active - capturing screenshots every 4 seconds"}
+          Preparing to capture your screen in {countdown} second{countdown !== 1 ? 's' : ''}...
+        </div>
+      )}
+      {isCapturing && (
+        <div className="text-sm text-gray-600">
+          Capturing screenshot and analyzing with AI...
         </div>
       )}
     </div>

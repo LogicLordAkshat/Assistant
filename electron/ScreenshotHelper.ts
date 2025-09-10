@@ -78,7 +78,10 @@ export class ScreenshotHelper {
     hideMainWindow: () => void,
     showMainWindow: () => void
   ): Promise<string> {
+    // Hide window with a small delay to prevent flickering
     hideMainWindow()
+    await new Promise(resolve => setTimeout(resolve, 50)) // Small delay for smooth transition
+    
     let screenshotPath = ""
 
     if (this.view === "queue") {
@@ -113,6 +116,8 @@ export class ScreenshotHelper {
       }
     }
 
+    // Show window with a small delay to prevent flickering
+    await new Promise(resolve => setTimeout(resolve, 25)) // Small delay for smooth transition
     showMainWindow()
     return screenshotPath
   }

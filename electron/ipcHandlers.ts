@@ -123,6 +123,7 @@ export function initializeIpcHandlers(appState: AppState): void {
     }
   });
 
+
   ipcMain.handle("quit-app", () => {
     app.quit()
   })

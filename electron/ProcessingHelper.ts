@@ -18,10 +18,12 @@ export class ProcessingHelper {
 
   constructor(appState: AppState) {
     this.appState = appState
-    const apiKey = process.env.GEMINI_API_KEY
+    // Use the same API key that works in your Python script
+    const apiKey = process.env.GEMINI_API_KEY || "AIzaSyB1UfWVkshtc6B9l52b-PcFx5lUwR_GbSc"
     if (!apiKey) {
       throw new Error("GEMINI_API_KEY not found in environment variables")
     }
+    console.log(`[ProcessingHelper] Using Gemini API key: ${apiKey.substring(0, 10)}...`)
     this.llmHelper = new LLMHelper(apiKey)
   }
 

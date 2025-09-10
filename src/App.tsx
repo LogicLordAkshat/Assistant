@@ -157,7 +157,7 @@ const App: React.FC = () => {
   }, [])
 
   return (
-    <div ref={containerRef} className="min-h-0">
+    <div ref={containerRef} className="min-h-0" style={{ background: 'transparent' }}>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
           <ToastProvider>

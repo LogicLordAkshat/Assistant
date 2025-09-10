@@ -33,8 +33,12 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
   const [chatLoading, setChatLoading] = useState(false)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [isRealtimeViewOpen, setIsRealtimeViewOpen] = useState(false)
+  const [chatDimensions, setChatDimensions] = useState({ height: 400 })
+  const [isResizing, setIsResizing] = useState(false)
   const chatInputRef = useRef<HTMLInputElement>(null)
   const chatMessagesRef = useRef<HTMLDivElement>(null)
+  const chatContainerRef = useRef<HTMLDivElement>(null)
+  const resizeTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const barRef = useRef<HTMLDivElement>(null)
 
@@ -220,11 +224,11 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
     }
   }, [isChatOpen])
 
-  const handleRealtimeFrameCapture = async (dataUrl: string) => {
+  const handleRealtimeFrameCapture = async (_dataUrl: string) => {
     try {
       setChatLoading(true)
       // For Live View, we'll take a screenshot and analyze it using the working method
-      const result = await window.electronAPI.takeScreenshot()
+      const result = await window.electronAPI.invoke("take-screenshot") as { path: string; preview: string }
       if (result && result.path) {
         const response = await window.electronAPI.invoke("analyze-image-file", result.path)
         setChatMessages((msgs) => [...msgs, { role: "gemini", text: response.text }])
@@ -237,6 +241,62 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
     }
   }
 
+  // Resize functionality
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    console.log('Resize handle clicked')
+    setIsResizing(true)
+  }
+
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!isResizing || !chatContainerRef.current) return
+
+    // Clear any existing timeout
+    if (resizeTimeoutRef.current) {
+      clearTimeout(resizeTimeoutRef.current)
+    }
+
+    // Throttle updates for smoother performance
+    resizeTimeoutRef.current = setTimeout(() => {
+      const rect = chatContainerRef.current!.getBoundingClientRect()
+      const newHeight = Math.max(200, Math.min(600, e.clientY - rect.top))
+      
+      setChatDimensions({ height: newHeight })
+    }, 16) // ~60fps
+  }
+
+  const handleMouseUp = () => {
+    console.log('Resize ended')
+    setIsResizing(false)
+    
+    // Clear any pending resize updates
+    if (resizeTimeoutRef.current) {
+      clearTimeout(resizeTimeoutRef.current)
+      resizeTimeoutRef.current = null
+    }
+  }
+
+  // Add global mouse event listeners for resizing
+  useEffect(() => {
+    if (isResizing) {
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = 'ns-resize'
+      document.body.style.userSelect = 'none'
+    } else {
+      document.body.style.cursor = 'default'
+      document.body.style.userSelect = 'auto'
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = 'default'
+      document.body.style.userSelect = 'auto'
+    }
+  }, [isResizing])
+
 
   return (
     <div
@@ -244,12 +304,13 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
       style={{
         position: "relative",
         width: "100%",
-        pointerEvents: "auto"
+        pointerEvents: "auto",
+        background: "transparent",
+        backgroundColor: "transparent"
       }}
-      className="select-none"
     >
-      <div className="bg-transparent w-full">
-        <div className="px-2 py-1">
+      <div style={{ background: 'transparent', backgroundColor: 'transparent', width: '100%' }}>
+        <div style={{ background: 'transparent', backgroundColor: 'transparent' }}>
           <Toast
             open={toastOpen}
             onOpenChange={setToastOpen}
@@ -259,7 +320,7 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
             <ToastTitle>{toastMessage.title}</ToastTitle>
             <ToastDescription>{toastMessage.description}</ToastDescription>
           </Toast>
-          <div className="w-fit">
+          <div className="w-fit" style={{ background: 'transparent' }}>
             <QueueCommands
               screenshots={screenshots}
               onTooltipVisibilityChange={handleTooltipVisibilityChange}
@@ -270,16 +331,31 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
           </div>
           {/* Conditional Chat Interface */}
           {isChatOpen && (
-            <div className="mt-4 w-full mx-auto liquid-glass chat-container p-4 flex flex-col">
+            <div className="w-full" style={{ marginTop: '24px' }}>
+              <div 
+                ref={chatContainerRef}
+                className="w-full flex flex-col liquid-glass chat-container" 
+                style={{ 
+                  padding: '20px', 
+                  height: `${chatDimensions.height}px`,
+                  minHeight: '200px',
+                  maxHeight: '600px'
+                }}
+              >
             <div 
               ref={chatMessagesRef}
-              className="flex-1 overflow-y-auto mb-3 p-4 rounded-lg bg-white/10 backdrop-blur-md max-h-80 min-h-[120px] glass-content border border-white/20 shadow-lg"
+              className="flex-1 overflow-y-auto mb-4 chat-messages-container"
+              style={{ 
+                overflowY: 'auto', 
+                height: `${chatDimensions.height - 100}px`,
+                minHeight: '120px'
+              }}
             >
               {chatMessages.length === 0 ? (
-                <div className="text-sm text-white/80 text-center mt-8">
+                <div className="text-sm text-white text-center mt-8">
                   💬 Chat with Markov Assistant
                   <br />
-                  <span className="text-xs text-white/60">Take a screenshot (Cmd+H) for automatic analysis</span>
+                  <span className="text-xs text-gray-300">Take a screenshot (Cmd+H) for automatic analysis</span>
                 </div>
               ) : (
                 chatMessages.map((msg, idx) => (
@@ -316,7 +392,8 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
               )}
             </div>
             <form
-              className="flex gap-2 items-center glass-content"
+              className="flex gap-3 items-center"
+              style={{ margin: 0, padding: 0 }}
               onSubmit={e => {
                 e.preventDefault();
                 handleChatSend();
@@ -324,7 +401,7 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
             >
               <input
                 ref={chatInputRef}
-                className="premium-input flex-1 text-gray-800 placeholder-gray-500 text-xs"
+                className="premium-input flex-1 text-xs"
                 placeholder="Type your message..."
                 value={chatInput}
                 onChange={e => setChatInput(e.target.value)}
@@ -342,12 +419,46 @@ const Queue: React.FC<QueueProps> = ({ setView }) => {
                 </svg>
               </button>
             </form>
-          </div>
+              </div>
+              
+              {/* Resize Handle - Bottom center for vertical resizing */}
+              <div
+                className="resize-handle"
+                onMouseDown={handleMouseDown}
+                title="Drag to resize chat height"
+                style={{
+                  position: 'absolute',
+                  bottom: '-4px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  width: '80px',
+                  height: '12px',
+                  cursor: 'ns-resize',
+                  opacity: 0.8,
+                  transition: 'all 0.2s ease',
+                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.9) 20%, rgba(255,255,255,0.9) 80%, transparent 100%)',
+                  borderRadius: '6px',
+                  zIndex: 10,
+                  border: '1px solid rgba(255,255,255,0.4)',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.opacity = '1'
+                  e.currentTarget.style.transform = 'translateX(-50%) scale(1.1)'
+                  e.currentTarget.style.background = 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,1) 20%, rgba(255,255,255,1) 80%, transparent 100%)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.opacity = '0.8'
+                  e.currentTarget.style.transform = 'translateX(-50%) scale(1)'
+                  e.currentTarget.style.background = 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.9) 20%, rgba(255,255,255,0.9) 80%, transparent 100%)'
+                }}
+              />
+            </div>
           )}
 
           {/* Real-time Screen Viewer */}
           {isRealtimeViewOpen && (
-            <div className="mt-4 w-full mx-auto liquid-glass p-4">
+            <div className="mt-4 w-full mx-auto p-4" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
               <RealtimeScreenViewer
                 onFrameCapture={handleRealtimeFrameCapture}
                 isVisible={isRealtimeViewOpen}
