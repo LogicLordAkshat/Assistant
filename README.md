@@ -1,92 +1,161 @@
 # Markov Assistant
 
-An intelligent desktop application that provides AI-powered assistance for coding, problem-solving, and productivity tasks. 
+An AI-powered desktop assistant that floats on top of your screen. Capture a screenshot, record audio, or just type a question, and get help with coding problems, debugging, and everyday tasks, powered by Google Gemini.
 
-# Sponsored by Recall AI - API for desktop recording
-If you’re looking for a hosted desktop recording API, consider checking out [Recall.ai](https://www.recall.ai/product/desktop-recording-sdk?utm_source=github&utm_medium=sponsorship&utm_campaign=prat011-free-cluely), an API that records Zoom, Google Meet, Microsoft Teams, in-person meetings, and more.
+![Markov AI](public/Markov%20AI.png)
 
-## 🚀 Quick Start Guide
+## Features
 
-### Prerequisites
-- Make sure you have Node.js installed on your computer
-- Git installed on your computer
-- A Gemini API key (get it from [Google AI Studio](https://makersuite.google.com/app/apikey))
+- **Transparent, always-on-top overlay** built with Electron, so it stays within reach while you work
+- **Screenshot analysis**: capture your screen and let Gemini extract and solve the problem shown
+- **Solution generation and debugging**: get a solution, then add more screenshots to debug it
+- **Audio analysis**: send audio files or recordings for transcription and analysis
+- **Chat with Gemini**: ask questions directly from the overlay
+- **Real-time data**: weather, news, and stock queries are detected automatically and answered with live data
+- **Global keyboard shortcuts** to control everything without touching the mouse
+- **Light/dark theme** toggle
 
-### Installation Steps
+## Tech Stack
 
-1. Clone the repository:
-```bash
-git clone [repository-url]
-cd free-cluely
-```
+| Area | Technology |
+| --- | --- |
+| Desktop shell | Electron 33 |
+| UI | React 18, TypeScript, Tailwind CSS, Radix UI |
+| Build tooling | Vite, electron-builder |
+| AI | Google Gemini (`gemini-2.5-flash`) via `@google/generative-ai` |
+| Screen capture / OCR | `screenshot-desktop`, `sharp`, `tesseract.js` |
+| Live data (optional) | OpenWeatherMap, NewsAPI, Alpha Vantage |
 
-2. Install dependencies:
-```bash
-npm install
-```
+## Prerequisites
 
-3. Set up environment variables:
-   - Create a file named `.env` in the root folder
-   - Add your Gemini API key:
+- [Node.js](https://nodejs.org/) (v18 or newer recommended)
+- Git
+- A Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
+
+## Getting Started
+
+1. **Clone the repository**
+
+   ```bash
+   git clone https://github.com/LogicLordAkshat/Assistant.git
+   cd Assistant
    ```
-   GEMINI_API_KEY=your_api_key_here
+
+2. **Install dependencies**
+
+   ```bash
+   npm install
    ```
-   - Save the file
 
-### Running the App
+3. **Configure environment variables**
 
-#### Method 1: Development Mode (Recommended for first run)
-1. Open a terminal and run:
+   Create a `.env` file in the project root:
+
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key_here
+
+   # Optional: enables real-time weather, news and stock answers
+   OPENWEATHER_API_KEY=your_openweathermap_key
+   NEWS_API_KEY=your_newsapi_key
+   ALPHA_VANTAGE_API_KEY=your_alpha_vantage_key
+   ```
+
+   > Never commit your `.env` file or API keys to version control.
+
+## Running the App
+
+### Development
+
+Run both of these, each in its own terminal:
+
 ```bash
+# Terminal 1: start the Vite dev server
 npm run dev -- --port 5180
-```
 
-2. Open another terminal in the same folder and run:
-```bash
+# Terminal 2: compile and launch Electron
 NODE_ENV=development npm run electron:dev
 ```
 
-#### Method 2: Production Mode
+Alternatively, a single command starts both:
+
 ```bash
-npm run build
+npm run app:dev
 ```
-The built app will be in the `release` folder.
 
-### ⚠️ Important Notes
+### Production build
 
-1. **Closing the App**: 
-   - Press `Cmd + Q` (Mac) or `Ctrl + Q` (Windows/Linux) to quit
-   - Or use Activity Monitor/Task Manager to close `Markov Assistant`
-   - The X button currently doesn't work (known issue)
+```bash
+npm run build        # type-check and build the renderer
+npm run app:build    # build and package the app with electron-builder
+```
 
-2. **If the app doesn't start**:
-   - Make sure no other app is using port 5180
-   - Try killing existing processes:
-     ```bash
-     # Find processes using port 5180
-     lsof -i :5180
-     # Kill them (replace [PID] with the process ID)
-     kill [PID]
-     ```
+Installers and packaged apps are written to the `release/` folder (DMG/ZIP on macOS, NSIS/portable on Windows, AppImage/deb on Linux).
 
-3. **Keyboard Shortcuts**:
-   - `Cmd/Ctrl + B`: Toggle window visibility
-   - `Cmd/Ctrl + H`: Take screenshot
-   - 'Cmd/Enter': Get solution
-   - `Cmd/Ctrl + Arrow Keys`: Move window
+## Keyboard Shortcuts
 
-### Troubleshooting
+Use `Cmd` on macOS and `Ctrl` on Windows/Linux.
 
-Note: Working to add proper support to windows and ubuntu
+| Shortcut | Action |
+| --- | --- |
+| `Cmd/Ctrl + Shift + Space` | Show and center the window |
+| `Cmd/Ctrl + B` | Toggle window visibility |
+| `Cmd/Ctrl + H` | Take a screenshot |
+| `Cmd/Ctrl + Enter` | Process screenshots and get a solution |
+| `Cmd/Ctrl + R` | Cancel requests and reset the queue |
+| `Cmd/Ctrl + Arrow keys` | Move the window |
+| `Cmd/Ctrl + Q` | Quit the app |
 
-If you see errors:
-1. Delete the `node_modules` folder
-2. Delete `package-lock.json`
-3. Run `npm install` again
-4. Try running the app again using Method 1
+## Real-Time Data Setup
 
-## Contribution
+Markov Assistant can answer questions about current weather, news, and stock prices. When a query looks like it needs live data, the app fetches it from the relevant API and hands it to Gemini for analysis. If a key is missing, it falls back to Gemini's own knowledge.
 
-I'm unable to maintain this repo actively because I do not have the time for it. Please do not create issues, if you have any PRs feel free to create them and i'll review and merge it.
+| Data | Provider | Free tier | Get a key |
+| --- | --- | --- | --- |
+| Weather | OpenWeatherMap | 1000 calls/day | https://openweathermap.org/api |
+| News | NewsAPI | 1000 requests/day | https://newsapi.org/ |
+| Stocks | Alpha Vantage | 25 requests/day | https://www.alphavantage.co/support/#api-key |
 
-If you are looking to integrate this for your company, i can work with you to create custom solution. Reach out on [twitter](https://x.com/prathitjoshi_)
+Add the keys to your `.env` file as shown above. See [REALTIME_SETUP.md](REALTIME_SETUP.md) for more detail and example queries.
+
+## Project Structure
+
+```
+Assistant/
+├── electron/          # Main process: window, shortcuts, IPC, screenshots, Gemini helper
+│   ├── main.ts
+│   ├── LLMHelper.ts       # Gemini calls (chat, image, audio, solutions)
+│   ├── ProcessingHelper.ts
+│   ├── ScreenshotHelper.ts
+│   ├── WindowHelper.ts
+│   ├── shortcuts.ts
+│   ├── ipcHandlers.ts
+│   ├── preload.ts
+│   └── config.ts          # Real-time data patterns and endpoints
+├── src/               # React renderer (Vite)
+│   ├── _pages/            # Queue, Solutions, Debug views
+│   ├── components/
+│   ├── contexts/
+│   └── types/
+├── worker-script/     # Node worker thread scripts
+├── public/            # Static assets
+└── vite.config.js     # Dev server on port 5180
+```
+
+## Troubleshooting
+
+- **App won't start:** make sure nothing else is using port 5180.
+  ```bash
+  lsof -i :5180
+  kill <PID>
+  ```
+- **Dependency errors:** delete `node_modules` and `package-lock.json`, run `npm install` again, then retry.
+- **Window won't close:** the X button is a known issue. Quit with `Cmd/Ctrl + Q`, or end the process from Activity Monitor / Task Manager.
+- **Windows and Linux:** support is still being improved, and macOS is the most tested platform.
+
+## Contributing
+
+Pull requests are welcome. Please open a PR describing your change and what you tested.
+
+## License
+
+Licensed under the terms in the [LICENSE](LICENSE) file.
